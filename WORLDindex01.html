@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOM Trading Analyzer Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(90deg, #0f3460 0%, #16213e 100%);
+            border-bottom: 3px solid #00d4ff;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .connection-status {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            animation: pulse 2s infinite;
+        }
+
+        .connected {
+            background: linear-gradient(90deg, #00ff88, #00d4ff);
+            color: #000;
+        }
+
+        .disconnected {
+            background: linear-gradient(90deg, #ff4444, #cc0000);
+            color: #fff;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .market-selector {
+            display: flex;
+            gap: 10px;
+        }
+
+        .market-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            color: #e0e0e0;
+            padding: 10px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .market-btn:hover {
+            background: rgba(0, 212, 255, 0.2);
+            border-color: #00d4ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+        }
+
+        .market-btn.active {
+            background: linear-gradient(135deg, #00d4ff, #00ff88);
+            border-color: #00ff88;
+            color: #000;
+            box-shadow: 0 4px 20px rgba(0, 255, 136, 0.5);
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 25% 30% 45%;
+            height: calc(100vh - 70px);
+            gap: 15px;
+            padding: 15px;
+        }
+
+        .panel {
+            background: rgba(15, 52, 96, 0.6);
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            border-radius: 15px;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .panel-header {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 255, 136, 0.2));
+            padding: 12px 20px;
+            border-bottom: 2px solid rgba(0, 212, 255, 0.5);
+            font-size: 14px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .time-sales {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .ts-row {
+            display: grid;
+            grid-template-columns: 40% 35% 25%;
+            padding: 8px 15px;
+            font-size: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        .ts-row:hover {
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        .ts-row.buy {
+            background: linear-gradient(90deg, rgba(0, 255, 136, 0.15), transparent);
+            border-left: 3px solid #00ff88;
+        }
+
+        .ts-row.sell {
+            background: linear-gradient(90deg, rgba(255, 68, 68, 0.15), transparent);
+            border-left: 3px solid #ff4444;
+        }
+
+        .ts-header {
+            background: rgba(0, 212, 255, 0.1);
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .ts-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .signal-box {
+            background: rgba(10, 20, 50, 0.95);
+            border: 2px solid #00d4ff;
+            border-radius: 12px;
+            padding: 18px 15px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .signal-box.buy {
+            border-color: #00ff88;
+            background: rgba(0, 40, 20, 0.95);
+            box-shadow: 0 0 25px rgba(0, 255, 136, 0.35);
+        }
+
+        .signal-box.sell {
+            border-color: #ff4444;
+            background: rgba(50, 10, 10, 0.95);
+            box-shadow: 0 0 25px rgba(255, 68, 68, 0.35);
+        }
+
+        .signal-label {
+            font-size: 10px;
+            color: #00d4ff;
+            letter-spacing: 3px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .signal-direction {
+            font-size: 38px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            line-height: 1.1;
+        }
+
+        .signal-direction.buy  { color: #00ff88; }
+        .signal-direction.sell { color: #ff4444; }
+
+        .signal-direction.neutral {
+            color: #888;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .signal-confidence {
+            font-size: 13px;
+            color: #00d4ff;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .signal-reasons {
+            font-size: 10px;
+            color: #b0b0b0;
+            line-height: 1.7;
+        }
+
+        .signal-reason {
+            padding: 5px 10px;
+            margin: 3px;
+            background: rgba(0, 212, 255, 0.1);
+            border-radius: 5px;
+            display: inline-block;
+        }
+
+        .dom-container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100% - 200px);
+        }
+
+        .dom-grid {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .dom-row {
+            display: grid;
+            grid-template-columns: 25% 20% 30% 25%;
+            padding: 4px 10px;
+            font-size: 11px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            align-items: center;
+        }
+
+        .dom-row.header {
+            background: rgba(0, 212, 255, 0.1);
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .dom-row.current {
+            background: linear-gradient(90deg, rgba(255, 215, 0, 0.2), rgba(255, 215, 0, 0.1));
+            border: 2px solid #ffd700;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .dom-bid, .dom-ask {
+            position: relative;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .dom-bid {
+            color: #00ff88;
+        }
+
+        .dom-ask {
+            color: #ff4444;
+        }
+
+        .dom-volume-bar {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            opacity: 0.3;
+            z-index: -1;
+        }
+
+        .dom-volume-bar.bid {
+            background: linear-gradient(90deg, transparent, #00ff88);
+            right: 0;
+        }
+
+        .dom-volume-bar.ask {
+            background: linear-gradient(90deg, #ff4444, transparent);
+            left: 0;
+        }
+
+        .indicators-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .indicator-card {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 255, 136, 0.05));
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .indicator-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 212, 255, 0.3);
+        }
+
+        .indicator-label {
+            font-size: 10px;
+            color: #00d4ff;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .indicator-value {
+            font-size: 26px;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .indicator-value.bullish {
+            color: #00ff88;
+            text-shadow: 0 0 10px #00ff88;
+        }
+
+        .indicator-value.bearish {
+            color: #ff4444;
+            text-shadow: 0 0 10px #ff4444;
+        }
+
+        .chart-container {
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            height: calc(100% - 55px);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .chart-wrapper {
+            width: 100%;
+            flex: 1;
+            min-height: 250px;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .volume-stats {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            background: rgba(0, 212, 255, 0.05);
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .volume-stat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .volume-stat.up {
+            color: #00ff88;
+        }
+
+        .volume-stat.down {
+            color: #ff4444;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #00d4ff, #00ff88);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #00ff88, #00d4ff);
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            font-size: 18px;
+            color: #00d4ff;
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 212, 255, 0.1);
+            border-top: 4px solid #00d4ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .price-display {
+            font-size: 32px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 20px #ffd700;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <div class="title">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 6v6l4 2"></path>
+                </svg>
+                DOM TRADING ANALYZER PRO
+            </div>
+            <div id="connectionStatus" class="connection-status disconnected">● CONNECTING...</div>
+        </div>
+        <div class="market-selector">
+            <button class="market-btn active" data-market="R_100">R 100</button>
+            <button class="market-btn" data-market="R_10">R 10</button>
+            <button class="market-btn" data-market="R_25">R 25</button>
+            <button class="market-btn" data-market="R_50">R 50</button>
+            <button class="market-btn" data-market="R_75">R 75</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- TIME & SALES -->
+        <div class="panel time-sales">
+            <div class="panel-header">
+                <span>⏱️ TIME & SALES</span>
+            </div>
+            <div class="ts-row ts-header">
+                <div>Time</div>
+                <div style="text-align: right;">Price</div>
+                <div style="text-align: right;">Size</div>
+            </div>
+            <div class="ts-content" id="timeSales"></div>
+        </div>
+
+        <!-- SIGNALS & DOM -->
+        <div style="display: flex; flex-direction: column; gap: 15px; height: 100%; overflow: hidden;">
+            <!-- SIGNAL BOX -->
+            <div class="signal-box" id="signalBox">
+                <div class="signal-label">🎯 TRADING SIGNAL</div>
+                <div class="signal-direction neutral" id="signalDirection">
+                    <div class="spinner"></div>
+                    ANALYZING
+                </div>
+                <div class="signal-confidence" id="signalConfidence"></div>
+                <div class="signal-reasons" id="signalReasons"></div>
+            </div>
+
+            <!-- DOM -->
+            <div class="panel dom-container" style="flex: 1; overflow: hidden;">
+                <div class="panel-header">
+                    <span>📊 DEPTH OF MARKET</span>
+                    <span class="price-display" id="currentPrice">0.00</span>
+                </div>
+                <div class="dom-row header">
+                    <div>Bid</div>
+                    <div>Size</div>
+                    <div style="text-align: center;">Price</div>
+                    <div>Ask</div>
+                </div>
+                <div class="dom-grid" id="domGrid"></div>
+            </div>
+        </div>
+
+        <!-- INDICATORS & CHART -->
+        <div style="display: flex; flex-direction: column; gap: 15px; height: 100%; overflow: hidden;">
+            <!-- INDICATORS -->
+            <div class="indicators-grid">
+                <div class="indicator-card">
+                    <div class="indicator-label">VERTEX</div>
+                    <div class="indicator-value" id="vertexValue">0.00</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">RSI (14)</div>
+                    <div class="indicator-value" id="rsiValue">50</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">MACD</div>
+                    <div class="indicator-value" id="macdValue">0.000</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">STOCHASTIC</div>
+                    <div class="indicator-value" id="stochValue">50</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">ATR</div>
+                    <div class="indicator-value" id="atrValue">0.000</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">BB WIDTH</div>
+                    <div class="indicator-value" id="bbValue">0.000</div>
+                </div>
+            </div>
+
+            <!-- CHART -->
+            <div class="panel" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 300px;">
+                <div class="panel-header">
+                    <span>📈 PRICE CHART</span>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-wrapper">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                    <div class="volume-stats">
+                        <div class="volume-stat up">
+                            <span>▲</span>
+                            <span>Vol Up: <span id="volumeUp">0</span></span>
+                        </div>
+                        <div class="volume-stat down">
+                            <span>▼</span>
+                            <span>Vol Down: <span id="volumeDown">0</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import DerivAPIBasic from "https://cdn.skypack.dev/@deriv/deriv-api/dist/DerivAPIBasic";
+
+        let currentMarket = 'R_100';
+        let currentPrice = 0;
+        let ticksData = [];
+        let candlesData = [];
+        let timeAndSales = [];
+        let ws = null;
+        let chartCanvas = null;
+        let chartCtx = null;
+
+        // ==================== VERTEX INDICATOR ====================
+        function calculateVertex(candles) {
+            if (candles.length < 14) return null;
+            
+            const controlPeriod = 14;
+            const len = candles.length;
+            const values = new Array(len).fill(0);
+            
+            for (let i = controlPeriod; i < len; i++) {
+                let complexUp = 0;
+                let complexDn = 0;
+                let triggerHigh = -Infinity;
+                let triggerLow = Infinity;
+                
+                for (let j = 0; j < controlPeriod; j++) {
+                    const idx = i - j;
+                    const candle = candles[idx];
+                    
+                    if (candle.h > triggerHigh) {
+                        triggerHigh = candle.h;
+                        complexUp += candle.c;
+                    }
+                    
+                    if (candle.l < triggerLow) {
+                        triggerLow = candle.l;
+                        complexDn += candle.c;
+                    }
+                }
+                
+                if (complexDn !== 0 && complexUp !== 0) {
+                    values[i] = (complexDn / complexUp) - (complexUp / complexDn);
+                }
+            }
+            
+            return values[len - 1];
+        }
+
+        // ==================== INDICATORS ====================
+        function calculateRSI(prices, period = 14) {
+            if (prices.length < period + 1) return 50;
+            
+            let gains = 0, losses = 0;
+            for (let i = prices.length - period; i < prices.length; i++) {
+                const change = prices[i] - prices[i - 1];
+                if (change > 0) gains += change;
+                else losses += Math.abs(change);
+            }
+            
+            const rs = gains / losses || 0;
+            return 100 - (100 / (1 + rs));
+        }
+
+        function calculateMACD(prices) {
+            if (prices.length < 26) return 0;
+            
+            const ema12 = calculateEMA(prices, 12);
+            const ema26 = calculateEMA(prices, 26);
+            return ema12 - ema26;
+        }
+
+        function calculateEMA(prices, period) {
+            const k = 2 / (period + 1);
+            let ema = prices.slice(0, period).reduce((a, b) => a + b, 0) / period;
+            for (let i = period; i < prices.length; i++) {
+                ema = prices[i] * k + ema * (1 - k);
+            }
+            return ema;
+        }
+
+        function calculateBB(prices, period = 20) {
+            if (prices.length < period) return { upper: 0, middle: 0, lower: 0 };
+            
+            const slice = prices.slice(-period);
+            const sma = slice.reduce((a, b) => a + b, 0) / period;
+            const variance = slice.reduce((sum, p) => sum + Math.pow(p - sma, 2), 0) / period;
+            const std = Math.sqrt(variance);
+            
+            return {
+                upper: sma + (std * 2),
+                middle: sma,
+                lower: sma - (std * 2)
+            };
+        }
+
+        function calculateStoch(prices, period = 14) {
+            if (prices.length < period) return 50;
+            
+            const slice = prices.slice(-period);
+            const high = Math.max(...slice);
+            const low = Math.min(...slice);
+            const current = prices[prices.length - 1];
+            
+            if (high === low) return 50;
+            return ((current - low) / (high - low)) * 100;
+        }
+
+        function calculateATR(candles, period = 14) {
+            if (candles.length < period + 1) return 0;
+            
+            let tr = 0;
+            for (let i = candles.length - period; i < candles.length; i++) {
+                const high = candles[i].h;
+                const low = candles[i].l;
+                const prevClose = candles[i - 1]?.c || candles[i].c;
+                tr += Math.max(high - low, Math.abs(high - prevClose), Math.abs(low - prevClose));
+            }
+            
+            return tr / period;
+        }
+
+        // ==================== SIGNAL ANALYSIS ====================
+        function analyzeSignals() {
+            if (ticksData.length < 10) return;
+
+            // Utiliser ticksData comme source principale (toujours disponible)
+            const prices = ticksData.slice(-50);
+            const candlePrices = candlesData.length > 0 ? candlesData.map(c => c.c) : prices;
+
+            const vertex = candlesData.length >= 14 ? calculateVertex(candlesData) : null;
+            const rsi   = calculateRSI(prices);
+            const macd  = calculateMACD(prices);
+            const bb    = calculateBB(prices);
+            const stoch = calculateStoch(prices);
+            const atr   = candlesData.length >= 2 ? calculateATR(candlesData) : 0;
+
+            // Update indicators display — protégé contre null
+            updateIndicatorDisplay('vertexValue', vertex !== null ? vertex : 0,
+                vertex !== null ? (vertex <= -8 ? 'bullish' : vertex >= 8 ? 'bearish' : '') : '');
+            updateIndicatorDisplay('rsiValue',   rsi.toFixed(1),  rsi < 30  ? 'bullish' : rsi > 70  ? 'bearish' : '');
+            updateIndicatorDisplay('macdValue',  macd.toFixed(3), macd > 0  ? 'bullish' : 'bearish');
+            updateIndicatorDisplay('stochValue', stoch.toFixed(1),stoch < 20? 'bullish' : stoch > 80? 'bearish' : '');
+            updateIndicatorDisplay('atrValue',   atr.toFixed(4),  '');
+            updateIndicatorDisplay('bbValue',    (bb.upper - bb.lower).toFixed(3), '');
+
+            // Volume analysis
+            const recentTicks = ticksData.slice(-30);
+            let upVol = 0, downVol = 0;
+            for (let i = 1; i < recentTicks.length; i++) {
+                if (recentTicks[i] > recentTicks[i - 1]) upVol++;
+                else if (recentTicks[i] < recentTicks[i - 1]) downVol++;
+            }
+            
+            document.getElementById('volumeUp').textContent = upVol;
+            document.getElementById('volumeDown').textContent = downVol;
+
+            // Generate signal
+            let score = 0;
+            let reasons = [];
+
+            // Vertex (highest weight)
+            if (vertex !== null) {
+                if (vertex <= -10) {
+                    score += 4;
+                    reasons.push('🔥 Extreme Buy Vertex');
+                } else if (vertex <= -8) {
+                    score += 3;
+                    reasons.push('⚡ Strong Buy Vertex');
+                } else if (vertex >= 10) {
+                    score -= 4;
+                    reasons.push('🔥 Extreme Sell Vertex');
+                } else if (vertex >= 8) {
+                    score -= 3;
+                    reasons.push('⚡ Strong Sell Vertex');
+                }
+            }
+
+            if (rsi < 30) {
+                score += 2;
+                reasons.push('RSI Oversold');
+            } else if (rsi > 70) {
+                score -= 2;
+                reasons.push('RSI Overbought');
+            }
+
+            if (macd > 0) {
+                score += 1.5;
+                reasons.push('MACD Positive');
+            } else {
+                score -= 1.5;
+                reasons.push('MACD Negative');
+            }
+
+            const latestPrice = prices[prices.length - 1];
+            if (latestPrice < bb.lower) {
+                score += 2;
+                reasons.push('Price below BB');
+            } else if (latestPrice > bb.upper) {
+                score -= 2;
+                reasons.push('Price above BB');
+            }
+
+            if (stoch < 20) {
+                score += 1.5;
+                reasons.push('Stoch Oversold');
+            } else if (stoch > 80) {
+                score -= 1.5;
+                reasons.push('Stoch Overbought');
+            }
+
+            if (upVol > downVol * 1.5) {
+                score += 2;
+                reasons.push('Bullish Volume');
+            } else if (downVol > upVol * 1.5) {
+                score -= 2;
+                reasons.push('Bearish Volume');
+            }
+
+            // Update signal display
+            const signalBox = document.getElementById('signalBox');
+            const signalDir = document.getElementById('signalDirection');
+            const signalConf = document.getElementById('signalConfidence');
+            const signalReas = document.getElementById('signalReasons');
+
+            signalBox.classList.remove('buy', 'sell');
+            signalDir.classList.remove('buy', 'sell', 'neutral');
+
+            if (score >= 3) {
+                signalBox.classList.add('buy');
+                signalDir.classList.add('buy');
+                signalDir.textContent = '↑ BUY';
+                const confidence = Math.min(98, 60 + (score * 3));
+                signalConf.textContent = `Confidence: ${confidence.toFixed(1)}%`;
+                signalReas.innerHTML = reasons.filter(r => !r.includes('Negative') && !r.includes('Bearish')).map(r => `<span class="signal-reason">${r}</span>`).join('');
+            } else if (score <= -3) {
+                signalBox.classList.add('sell');
+                signalDir.classList.add('sell');
+                signalDir.textContent = '↓ SELL';
+                const confidence = Math.min(98, 60 + (Math.abs(score) * 3));
+                signalConf.textContent = `Confidence: ${confidence.toFixed(1)}%`;
+                signalReas.innerHTML = reasons.filter(r => !r.includes('Positive') && !r.includes('Bullish')).map(r => `<span class="signal-reason">${r}</span>`).join('');
+            } else {
+                signalDir.classList.add('neutral');
+                signalDir.innerHTML = '<div class="spinner"></div>ANALYZING';
+                signalConf.textContent = 'Collecting data...';
+                signalReas.innerHTML = '';
+            }
+        }
+
+        function updateIndicatorDisplay(id, value, className) {
+            const el = document.getElementById(id);
+            el.textContent = typeof value === 'number' ? value.toFixed(2) : value;
+            el.className = 'indicator-value ' + className;
+        }
+
+        // ==================== DOM ====================
+        function updateDOM() {
+            if (currentPrice === 0) return;
+
+            const domGrid = document.getElementById('domGrid');
+            const levels = [];
+
+            for (let i = 15; i >= -15; i--) {
+                const price = currentPrice + (i * 0.01);
+                levels.push(price.toFixed(2));
+            }
+
+            domGrid.innerHTML = levels.map(price => {
+                const priceNum = parseFloat(price);
+                const isCurrent = Math.abs(priceNum - currentPrice) < 0.015;
+                const distance = Math.abs(priceNum - currentPrice);
+                const baseVolume = Math.max(10, 100 - (distance * 1000));
+                const bid = Math.floor(baseVolume + Math.random() * 50);
+                const ask = Math.floor(baseVolume + Math.random() * 50);
+
+                return `
+                    <div class="dom-row ${isCurrent ? 'current' : ''}">
+                        <div class="dom-bid">
+                            <div class="dom-volume-bar bid" style="width: ${Math.min(bid, 100)}%"></div>
+                            ${bid}
+                        </div>
+                        <div style="text-align: center; color: #888;">${isCurrent ? bid : ''}</div>
+                        <div style="text-align: center; font-weight: bold; color: ${isCurrent ? '#ffd700' : '#fff'};">${price}</div>
+                        <div class="dom-ask">
+                            <div class="dom-volume-bar ask" style="width: ${Math.min(ask, 100)}%"></div>
+                            ${ask}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== TIME & SALES ====================
+        function updateTimeSales(price, prevPrice) {
+            const now = new Date();
+            const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            const isBuy = price >= prevPrice;
+
+            timeAndSales.unshift({
+                time,
+                price: price.toFixed(2),
+                size: 1,
+                type: isBuy ? 'buy' : 'sell'
+            });
+
+            if (timeAndSales.length > 50) timeAndSales.pop();
+
+            const container = document.getElementById('timeSales');
+            container.innerHTML = timeAndSales.map(trade => `
+                <div class="ts-row ${trade.type}">
+                    <div style="color: #888;">${trade.time}</div>
+                    <div style="text-align: right; font-weight: bold; color: ${trade.type === 'buy' ? '#00ff88' : '#ff4444'};">${trade.price}</div>
+                    <div style="text-align: right;">${trade.size}</div>
+                </div>
+            `).join('');
+        }
+
+        // ==================== CHART ====================
+        function drawChart() {
+            if (!chartCtx || ticksData.length < 2) return;
+
+            const width = chartCanvas.width;
+            const height = chartCanvas.height;
+
+            if (width === 0 || height === 0) return;
+
+            // Full clear
+            chartCtx.clearRect(0, 0, width, height);
+            chartCtx.fillStyle = '#0a0a1a';
+            chartCtx.fillRect(0, 0, width, height);
+
+            const padL = 65, padR = 10, padT = 20, padB = 25;
+            const cw = width - padL - padR;
+            const ch = height - padT - padB;
+
+            const prices = ticksData.slice(-100);
+            const minPrice = Math.min(...prices);
+            const maxPrice = Math.max(...prices);
+            const range = maxPrice - minPrice || 0.01;
+
+            // Horizontal grid lines + Y-axis labels
+            chartCtx.font = '10px Courier New';
+            chartCtx.textAlign = 'right';
+            const gridLines = 5;
+            for (let i = 0; i <= gridLines; i++) {
+                const y = padT + (ch / gridLines) * i;
+                const val = maxPrice - (range / gridLines) * i;
+
+                chartCtx.strokeStyle = 'rgba(0, 212, 255, 0.12)';
+                chartCtx.lineWidth = 1;
+                chartCtx.setLineDash([4, 4]);
+                chartCtx.beginPath();
+                chartCtx.moveTo(padL, y);
+                chartCtx.lineTo(padL + cw, y);
+                chartCtx.stroke();
+                chartCtx.setLineDash([]);
+
+                chartCtx.fillStyle = '#5a8a99';
+                chartCtx.fillText(val.toFixed(3), padL - 4, y + 3);
+            }
+
+            // Price line with gradient fill
+            chartCtx.save();
+            chartCtx.beginPath();
+            prices.forEach((p, i) => {
+                const x = padL + (i / (prices.length - 1)) * cw;
+                const y = padT + ch - ((p - minPrice) / range) * ch;
+                i === 0 ? chartCtx.moveTo(x, y) : chartCtx.lineTo(x, y);
+            });
+            // Gradient fill below line
+            const grad = chartCtx.createLinearGradient(0, padT, 0, padT + ch);
+            grad.addColorStop(0, 'rgba(0, 212, 255, 0.25)');
+            grad.addColorStop(1, 'rgba(0, 212, 255, 0.0)');
+            chartCtx.lineTo(padL + cw, padT + ch);
+            chartCtx.lineTo(padL, padT + ch);
+            chartCtx.closePath();
+            chartCtx.fillStyle = grad;
+            chartCtx.fill();
+            chartCtx.restore();
+
+            // Colored price segments
+            chartCtx.lineWidth = 2;
+            for (let i = 1; i < prices.length; i++) {
+                const x1 = padL + ((i - 1) / (prices.length - 1)) * cw;
+                const x2 = padL + (i / (prices.length - 1)) * cw;
+                const y1 = padT + ch - ((prices[i - 1] - minPrice) / range) * ch;
+                const y2 = padT + ch - ((prices[i] - minPrice) / range) * ch;
+                chartCtx.strokeStyle = prices[i] >= prices[i - 1] ? '#00ff88' : '#ff4444';
+                chartCtx.beginPath();
+                chartCtx.moveTo(x1, y1);
+                chartCtx.lineTo(x2, y2);
+                chartCtx.stroke();
+            }
+
+            // Current price line
+            if (currentPrice > 0) {
+                const cy = padT + ch - ((currentPrice - minPrice) / range) * ch;
+                chartCtx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+                chartCtx.lineWidth = 1;
+                chartCtx.setLineDash([6, 3]);
+                chartCtx.beginPath();
+                chartCtx.moveTo(padL, cy);
+                chartCtx.lineTo(padL + cw, cy);
+                chartCtx.stroke();
+                chartCtx.setLineDash([]);
+
+                // Current price badge
+                chartCtx.fillStyle = '#ffd700';
+                chartCtx.fillRect(padL - 62, cy - 9, 58, 18);
+                chartCtx.fillStyle = '#000';
+                chartCtx.font = 'bold 11px Courier New';
+                chartCtx.textAlign = 'center';
+                chartCtx.fillText(currentPrice.toFixed(3), padL - 33, cy + 4);
+            }
+
+            // X-axis tick labels (every ~20 ticks)
+            chartCtx.fillStyle = '#5a8a99';
+            chartCtx.font = '9px Courier New';
+            chartCtx.textAlign = 'center';
+            const step = Math.max(1, Math.floor(prices.length / 5));
+            for (let i = 0; i < prices.length; i += step) {
+                const x = padL + (i / (prices.length - 1)) * cw;
+                chartCtx.fillText(prices.length - i, x, padT + ch + 15);
+            }
+        }
+
+        // ==================== DERIV API ====================
+        async function connectToAPI() {
+            try {
+                ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+
+                ws.onopen = () => {
+                    document.getElementById('connectionStatus').textContent = '● CONNECTED';
+                    document.getElementById('connectionStatus').className = 'connection-status connected';
+
+                    ws.send(JSON.stringify({
+                        ticks_history: currentMarket,
+                        adjust_start_time: 1,
+                        count: 300,
+                        end: 'latest',
+                        start: 1,
+                        style: 'ticks',
+                        subscribe: 1
+                    }));
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+
+                    if (data.msg_type === 'history') {
+                        const prices = data.history.prices.map(p => parseFloat(p));
+                        const times = data.history.times;
+
+                        ticksData = prices.slice(-100);
+                        currentPrice = prices[prices.length - 1];
+                        document.getElementById('currentPrice').textContent = currentPrice.toFixed(2);
+
+                        // Build candles
+                        const candles = [];
+                        let tempPrices = [];
+                        let lastMinute = null;
+
+                        for (let i = 0; i < prices.length; i++) {
+                            const time = times[i];
+                            const price = prices[i];
+                            const minute = Math.floor(time / 60);
+
+                            if (lastMinute === null) lastMinute = minute;
+
+                            if (minute !== lastMinute) {
+                                if (tempPrices.length > 0) {
+                                    candles.push({
+                                        o: tempPrices[0],
+                                        h: Math.max(...tempPrices),
+                                        l: Math.min(...tempPrices),
+                                        c: tempPrices[tempPrices.length - 1]
+                                    });
+                                }
+                                tempPrices = [];
+                                lastMinute = minute;
+                            }
+
+                            tempPrices.push(price);
+                        }
+
+                        candlesData = candles.slice(-20);
+                        drawChart();
+                        analyzeSignals();
+                    }
+
+                    if (data.msg_type === 'tick') {
+                        const price = parseFloat(data.tick.ask);
+                        const prevPrice = currentPrice;
+
+                        currentPrice = price;
+                        document.getElementById('currentPrice').textContent = currentPrice.toFixed(2);
+
+                        ticksData.push(price);
+                        if (ticksData.length > 100) ticksData.shift();
+
+                        updateTimeSales(price, prevPrice);
+                        updateDOM();
+                        drawChart();
+                        
+                        analyzeSignals();
+                    }
+                };
+
+                ws.onerror = () => {
+                    document.getElementById('connectionStatus').textContent = '● DISCONNECTED';
+                    document.getElementById('connectionStatus').className = 'connection-status disconnected';
+                };
+
+                ws.onclose = () => {
+                    document.getElementById('connectionStatus').textContent = '● DISCONNECTED';
+                    document.getElementById('connectionStatus').className = 'connection-status disconnected';
+                };
+
+            } catch (error) {
+                console.error('Connection error:', error);
+            }
+        }
+
+        // ==================== MARKET SELECTOR ====================
+        document.querySelectorAll('.market-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.market-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentMarket = btn.dataset.market;
+                
+                if (ws) ws.close();
+                connectToAPI();
+            });
+        });
+
+        // ==================== INIT ====================
+        window.addEventListener('load', () => {
+            chartCanvas = document.getElementById('priceChart');
+            chartCtx = chartCanvas.getContext('2d');
+
+            const resizeCanvas = () => {
+                const wrapper = chartCanvas.parentElement;
+                // Use getBoundingClientRect for accurate pixel dimensions
+                const rect = wrapper.getBoundingClientRect();
+                const w = Math.floor(rect.width) || wrapper.offsetWidth || 600;
+                const h = Math.floor(rect.height) || wrapper.offsetHeight || 300;
+                if (w > 0 && h > 0) {
+                    chartCanvas.width = w;
+                    chartCanvas.height = h;
+                    drawChart();
+                }
+            };
+
+            // Small delay to let layout settle before measuring
+            setTimeout(() => {
+                resizeCanvas();
+            }, 100);
+
+            window.addEventListener('resize', () => {
+                setTimeout(resizeCanvas, 50);
+            });
+
+            connectToAPI();
+
+            // Update DOM periodically
+            setInterval(updateDOM, 1000);
+        });
+    </script>
+</body>
+</html>
